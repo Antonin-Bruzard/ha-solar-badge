@@ -1,8 +1,7 @@
 import {
   LitElement,
   html,
-  css,
-  property
+  css
 } from "https://unpkg.com/lit-element@2.4.0/lit-element.js?module";
 
 // Shared logic for the badge and the card: config, states, computed values.
