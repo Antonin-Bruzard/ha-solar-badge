@@ -371,17 +371,17 @@ class SolarBadge extends SolarBase {
   }
 }
 
-// Carte: the État in the header, then one Tuile per configured Mesure.
+// Card: state in the header, then one tile per configured measure.
 class SolarCard extends SolarBase {
-  // Keep the grid (with "—") when Réseau or Solaire is unavailable.
+  // Keep all tiles (showing "—") when grid or solar power is unavailable.
   require_main_states = false;
 
-  // 1 for the header, 2 per row of up to 3 Tuiles.
+  // 1 for the header, 2 per row of up to 3 tiles.
   getCardSize() {
     return 1 + Math.ceil(this.tiles().length / 3) * 2;
   }
 
-  // One Tuile per configured Mesure, in display order.
+  // One tile per configured measure, in display order.
   tiles() {
     const battery = this.batteryPowerState();
     const level_color = this.battery_level === null ? "" : this.batteryLevelColor();
@@ -397,7 +397,7 @@ class SolarCard extends SolarBase {
   }
 
   headerTemplate() {
-    // No Réseau value, no État.
+    // No grid power value, no state.
     const { icon, label, color } = this.global_power === null
       ? { icon: this.ICON_GRID, label: "—", color: "inactive" }
       : this.computeState();
@@ -413,7 +413,7 @@ class SolarCard extends SolarBase {
     `;
   }
 
-  // Greyed when there is no value, or at 0 for Solaire and Batterie (W).
+  // Greyed out when there is no value, or at 0 for solar and battery power.
   tileTemplate({ entity, name, icon, color = "", value, unit, grey_at_zero }) {
     const inactive = value === null || (grey_at_zero && value === 0);
 
@@ -477,7 +477,7 @@ class SolarCard extends SolarBase {
       .state.green { color: green; }
       .state.inactive { color: var(--disabled-text-color); }
 
-      /* Tuiles */
+      /* Tiles */
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
