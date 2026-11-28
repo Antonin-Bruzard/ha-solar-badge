@@ -1,11 +1,11 @@
 import {
   LitElement,
   html,
-  css,
-  property
+  css
 } from "https://unpkg.com/lit-element@2.4.0/lit-element.js?module";
 
-class SolarBadge extends LitElement {
+// Shared logic for the badge and the card: config, states, computed values.
+class SolarBase extends LitElement {
   ICON_IMPORT = "mdi:import";
   ICON_EXPORT = "mdi:export";
   ICON_AUTO = "mdi:refresh-auto";
@@ -131,36 +131,73 @@ class SolarBadge extends LitElement {
     if (this.requestUpdate) this.requestUpdate();
   }
 
-  /**
-   * Determines the icon, source label, and color based on the grid power value.
-   *
-   * - If grid power is less than the lower threshold, it indicates surplus production (exporting to the grid).
-   * - If grid power is greater than the upper threshold, it indicates importation from the grid.
-   * - Otherwise, it defaults to auto mode (no grid usage).
-    *
-    * @returns {TemplateResult} An HTML template containing the source icon and label with appropriate styling.
-   */
-  stateIconTemplate() {
+  // State (GRID / AUTO / EXP) from global_power vs threshold.
+  computeState() {
     // Default: No grid usage.
     let icon = this.ICON_AUTO;
-    let source = "AUTO";
+    let label = "AUTO";
     let color = "green";
 
     if(this.global_power < -this.threshold) { // SURPRODUCTION
       icon = this.ICON_EXPORT;
-      source = "exp";
+      label = "exp";
       color = "orange";
     }
     if(this.global_power > this.threshold) { // IMPORTATION
       icon = this.ICON_IMPORT;
-      source = "grid";
+      label = "grid";
       color = "red";
     }
+
+    return { icon, label, color };
+  }
+
+  // Charge (up, green) or discharge (down, red) icon and color; empty at 0.
+  batteryPowerState() {
+    let icon = "";
+    let color = "";
+
+    if (this.battery_power > 0) { icon = this.ICON_BATTERY_UP; color = "#4caf50"; }
+    if (this.battery_power < 0) { icon = this.ICON_BATTERY_DOWN; color = "#f44336"; }
+
+    return { icon, color };
+  }
+
+  // Battery level color: red < 40%, orange 40-80%, green >= 80%.
+  batteryLevelColor() {
+    let color = "";
+
+    if (this.battery_level < 40) { color = "#f44336"; }
+    if (this.battery_level >= 40) { color = "#ff9800"; }
+    if (this.battery_level >= 80) { color = "#4caf50"; }
+
+    return color;
+  }
+
+  _openDialog(e) {
+    const target    = e.target.closest('[data-entity]');
+    const entityId  = target.dataset.entity;
+
+    // Fire the event that opens the standard dialog
+    const event = new Event('hass-more-info', {
+      bubbles: true,
+      composed: true,
+    });
+
+    event.detail = { entityId: entityId }; // Replace with your actual entity ID
+    this.dispatchEvent(event);
+  }
+}
+
+class SolarBadge extends SolarBase {
+  // State pill (icon + vertical label), from computeState().
+  stateIconTemplate() {
+    const { icon, label, color } = this.computeState();
 
     return html `
       <div class="source">
         <ha-state-icon class="source-icon" icon="${icon}"></ha-state-icon>
-        <span class="source-name ${color}">${source}</span>
+        <span class="source-name ${color}">${label}</span>
       </div>
     `;
   }
@@ -213,11 +250,7 @@ class SolarBadge extends LitElement {
   batteryPowerTemplate() {
     if (this.battery_power === null || this.battery_power == 0) return;
 
-    let icon = "";
-    let color = "";
-
-    if (this.battery_power > 0) { icon = this.ICON_BATTERY_UP; color = "#4caf50"; }
-    if (this.battery_power < 0) { icon = this.ICON_BATTERY_DOWN; color = "#f44336"; }
+    const { icon, color } = this.batteryPowerState();
 
     return html`
     <span class="power" @click="${this._openDialog}" data-entity="${this.config.battery_power}">
@@ -236,11 +269,7 @@ class SolarBadge extends LitElement {
   batteryLevelTemplate() {
     if (this.battery_level === null) return;
 
-    let color = "";
-
-    if (this.battery_level < 40) { color = "#f44336"; }
-    if (this.battery_level >= 40) { color = "#ff9800"; }
-    if (this.battery_level >= 80) { color = "#4caf50"; }
+    const color = this.batteryLevelColor();
 
     return html`
       <span class="power" @click="${this._openDialog}" data-entity="${this.config.battery_level}">
@@ -270,20 +299,6 @@ class SolarBadge extends LitElement {
         </div>
       </ha-badge>
     `;
-  }
-
-  _openDialog(e) {
-    const target    = e.target.closest('[data-entity]');
-    const entityId  = target.dataset.entity;
-
-    // Fire the event that opens the standard dialog
-    const event = new Event('hass-more-info', {
-      bubbles: true,
-      composed: true,
-    });
-
-    event.detail = { entityId: entityId }; // Replace with your actual entity ID
-    this.dispatchEvent(event);
   }
 
   /***
