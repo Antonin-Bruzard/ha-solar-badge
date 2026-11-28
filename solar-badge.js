@@ -357,7 +357,7 @@ class SolarBadge extends LitElement {
 if (!customElements.get("ha-solar-badge")) {
   customElements.define("ha-solar-badge", SolarBadge);
   console.info(
-    `%c 🐲 guillian77/ha-solar-badge %c v1.2.3`,
+    `%c 🐲 guillian77/ha-solar-badge %c v1.2.4`,
     'color: green; font-weight: bold;background: black;',
     'background: grey; font-weight: bold; color: #fff'
   )
