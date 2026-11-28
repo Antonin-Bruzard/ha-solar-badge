@@ -32,6 +32,9 @@ class SolarBase extends LitElement {
   // the Home Assistant state update does not touch one of our entities.
   _lastStates = null;
 
+  // Latest states received (context or `hass`), replayed by setConfig.
+  _states = null;
+
   static get properties() {
     return {
       config: {},
@@ -51,6 +54,44 @@ class SolarBase extends LitElement {
 
     // Reset the state cache so the first update with the new config is never skipped.
     this._lastStates = null;
+
+    // States may have arrived before the config (e.g. `hass` set first).
+    if (this._states) { this._handleStateUpdate(this._states, this._unsubscribe); }
+  }
+
+  // Preview fallback: plain setter, not reactive. The fingerprint in
+  // _handleStateUpdate skips renders when nothing relevant changed.
+  set hass(hass) {
+    if (!hass?.states) { return; }
+    this._handleStateUpdate(hass.states, this._unsubscribe);
+  }
+
+  static getConfigElement() {
+    return document.createElement("ha-solar-editor");
+  }
+
+  // Initial config for the picker (HA adds `type`). Picks W / % sensors when
+  // found, otherwise placeholders so setConfig does not throw.
+  static getStubConfig(hass) {
+    const sensors = Object.entries(hass?.states ?? {})
+      .filter(([id]) => id.startsWith("sensor."));
+    const power = sensors.filter(([, s]) => s.attributes?.device_class === "power"
+      || ["W", "kW"].includes(s.attributes?.unit_of_measurement)).map(([id]) => id);
+    const level = sensors.filter(([, s]) => s.attributes?.device_class === "battery"
+      || s.attributes?.unit_of_measurement === "%").map(([id]) => id);
+    const find = (ids, re, exclude) => ids.find((id) => re.test(id) && !(exclude && exclude.test(id)));
+
+    const config = {
+      global_power: find(power, /grid|reseau|global|net|linky|import/, /batt/) ?? "sensor.grid_power",
+      solar_power: find(power, /solar|solaire|pv/, /batt/) ?? "sensor.solar_power",
+    };
+    const home_power = find(power, /home|house|maison|conso|load/, /batt/);
+    const battery_power = find(power, /batt/);
+    const battery_level = find(level, /batt/);
+    if (home_power) { config.home_power = home_power; }
+    if (battery_power) { config.battery_power = battery_power; }
+    if (battery_level) { config.battery_level = battery_level; }
+    return config;
   }
 
   /**
@@ -99,6 +140,8 @@ class SolarBase extends LitElement {
    */
   _handleStateUpdate = (states, unsubscribe) => {
     this._unsubscribe = unsubscribe;
+    this._states = states;
+    if (!this.config) { return; }
 
     // Bail out if a required entity is missing or not a number.
     const global_power = this._getNumber(states, this.config.global_power);
@@ -506,6 +549,104 @@ class SolarCard extends SolarBase {
       .tile.inactive .tile-name { color: var(--disabled-text-color); }
     `;
   }
+}
+
+// Visual editor shared by the badge and the card. Only element holding `hass`.
+class SolarEditor extends LitElement {
+  static get properties() {
+    return {
+      hass: {},
+      _config: {},
+    };
+  }
+
+  setConfig(config) {
+    this._config = config;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this._loadHaForm();
+  }
+
+  // HA lazy-loads ha-form: building a built-in card editor loads it.
+  async _loadHaForm() {
+    if (customElements.get("ha-form") || !window.loadCardHelpers) { return; }
+    const helpers = await window.loadCardHelpers();
+    const card = await helpers.createCardElement({ type: "button", entity: "sun.sun" });
+    await card.constructor.getConfigElement?.();
+    await customElements.whenDefined("ha-form");
+    this.requestUpdate();
+  }
+
+  _schema() {
+    const sensor = { entity: { filter: { domain: "sensor" } } };
+    const schema = [
+      { name: "global_power", required: true, selector: sensor },
+      { name: "solar_power", required: true, selector: sensor },
+      { name: "home_power", selector: sensor },
+      { name: "battery_power", selector: sensor },
+      { name: "battery_level", selector: sensor },
+      { name: "threshold", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } },
+      { name: "battery_power_inversion", selector: { boolean: {} } },
+    ];
+    // `title` only exists on the card.
+    if (this._config?.type === "custom:ha-solar-card") {
+      schema.unshift({ name: "title", selector: { text: {} } });
+    }
+    return schema;
+  }
+
+  _computeLabel(schema) {
+    return {
+      title: "Titre",
+      global_power: "Puissance réseau (W)",
+      solar_power: "Production solaire (W)",
+      home_power: "Consommation maison (W)",
+      battery_power: "Puissance batterie (W)",
+      battery_level: "Niveau batterie (%)",
+      threshold: "Seuil (W)",
+      battery_power_inversion: "Inverser la puissance batterie",
+    }[schema.name] ?? schema.name;
+  }
+
+  render() {
+    if (!this.hass || !this._config) { return html``; }
+
+    return html`
+      <ha-form
+        .hass=${this.hass}
+        .data=${{ threshold: 50, battery_power_inversion: false, ...this._config }}
+        .schema=${this._schema()}
+        .computeLabel=${this._computeLabel}
+        @value-changed=${this._valueChanged}
+      ></ha-form>
+    `;
+  }
+
+  _valueChanged(e) {
+    e.stopPropagation();
+    // ha-form sends the full data (built from _config, so `type` is kept).
+    const config = { ...e.detail.value };
+
+    // Drop cleared fields and defaults to keep the YAML short.
+    for (const key of Object.keys(config)) {
+      if (config[key] === "" || config[key] === undefined || config[key] === null) { delete config[key]; }
+    }
+    if (config.threshold === 50) { delete config.threshold; }
+    if (config.battery_power_inversion === false) { delete config.battery_power_inversion; }
+
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", {
+      detail: { config },
+      bubbles: true,
+      composed: true,
+    }));
+  }
+}
+
+if (!customElements.get("ha-solar-editor")) {
+  customElements.define("ha-solar-editor", SolarEditor);
 }
 
 // Register component
