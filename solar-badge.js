@@ -25,9 +25,12 @@ class SolarBadge extends LitElement {
   threshold = 50; // Optional
   battery_power_inversion = false; // Optional
 
+  // Cache of the last rendered entity states, used to skip re-renders when
+  // the Home Assistant state update does not touch one of our entities.
+  _lastStates = null;
+
   static get properties() {
     return {
-      hass: {},
       config: {},
     };
   }
@@ -36,7 +39,15 @@ class SolarBadge extends LitElement {
     if (!config.global_power) { throw new Error("global_power is required"); }
     if (!config.solar_power) { throw new Error("solar_power is required"); }
 
+    // Static configuration values are resolved once here instead of on every
+    // state update.
+    this.threshold = config.threshold ?? 50;
+    this.battery_power_inversion = !!config.battery_power_inversion;
+
     this.config = config;
+
+    // Reset the state cache so the first update with the new config is never skipped.
+    this._lastStates = null;
   }
 
   /**
@@ -79,15 +90,28 @@ class SolarBadge extends LitElement {
   _handleStateUpdate = (states, unsubscribe) => {
     this._unsubscribe = unsubscribe;
 
+    // Build a fingerprint of the state values this badge actually cares about.
+    // When it matches the previous one, no relevant entity changed and we can
+    // skip the re-render entirely. This avoids a full LitElement render on every
+    // single state change reported by Home Assistant.
+    const fingerprint = [
+      states[this.config.global_power]?.state,
+      states[this.config.solar_power]?.state,
+      this.config.home_power ? states[this.config.home_power]?.state : null,
+      this.config.battery_level ? states[this.config.battery_level]?.state : null,
+      this.config.battery_power ? states[this.config.battery_power]?.state : null,
+    ].join("|");
+
+    if (fingerprint === this._lastStates) { return; }
+    this._lastStates = fingerprint;
+
     // Mandatory properties
     this.global_power = Math.floor(states[this.config.global_power].state);
     this.solar_power = Math.floor(states[this.config.solar_power].state);
 
     // Optional properties
-    if (this.config.threshold) { this.threshold = this.config.threshold; }
     if (this.config.battery_level) { this.battery_level = states[this.config.battery_level].state; }
     if (this.config.home_power) { this.home_power = Math.floor(states[this.config.home_power].state); }
-    if (this.config.battery_power_inversion) { this.battery_power_inversion = this.config.battery_power_inversion; }
     if (this.config.battery_power) {
       this.battery_power = Math.floor(states[this.config.battery_power].state);
 
