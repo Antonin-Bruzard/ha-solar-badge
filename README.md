@@ -143,22 +143,25 @@ Puissance positive: décharge de la batterie.
 
 ## Carte
 
-La carte `ha-solar-card` affiche les mêmes mesures que le badge, en plus grand.
+La carte `ha-solar-card` affiche les mêmes mesures que le badge, dans un format compact.
 
-- En-tête
-  - État de consommation en couleur : GRID, AUTO ou EXP.
-  - Titre, si `title` est défini.
-  - `—` grisé si `global_power` est indisponible.
-- Une tuile par mesure configurée : Réseau, Maison, Solaire, Batterie (W), Batterie (%).
+- Une seule ligne : l'état de consommation, puis les mesures.
+  - Les pastilles passent à la ligne selon la place disponible.
+- État de consommation en couleur : GRID, AUTO ou EXP, affiché selon [`state_style`](#state_style).
+  - Titre affiché avant l'état, si `title` est défini.
+  - Gris si `global_power` est indisponible.
+- Une pastille (icône et valeur) par mesure configurée : Réseau, Maison, Solaire, Batterie (W), Batterie (%).
+  - Le nom de la mesure n'est pas affiché : il apparaît au survol de la pastille.
   - Les mesures non configurées sont masquées.
-  - Les tuiles Solaire et Batterie (W) restent visibles à 0 W, mais grisées.
-  - Une entité indisponible affiche `—` dans une tuile grisée.
+  - Les pastilles Solaire et Batterie (W) restent visibles à 0 W, mais grisées.
+  - Une entité indisponible affiche `—` dans une pastille grisée.
   - Les couleurs de la batterie sont les mêmes que sur le badge.
-- Un clic sur une tuile ouvre le détail de l'entité (more-info).
+- Un clic sur une pastille de mesure ouvre le détail de l'entité (more-info).
 
 ```yaml
 type: custom:ha-solar-card
 title: Solaire # Optionnel
+state_style: auto # Défaut: auto - Optionnel
 global_power: sensor.global_power
 home_power: sensor.home_power # Optionnel
 solar_power: sensor.solar_power
@@ -168,7 +171,22 @@ threshold: 60 # Défaut: 50 - Optionnel
 battery_power_inversion: false # Défaut: false - Optionnel
 ```
 
-Les clés sont celles du badge (voir [Configurations](#configurations)). Seule la clé `title` est propre à la carte.
+Les clés sont celles du badge (voir [Configurations](#configurations)). Seules les clés `title` et `state_style` sont propres à la carte.
+
+### `state_style`
+
+Affichage de l'état de consommation sur la carte.
+
+| Valeur | Rendu |
+|---|---|
+| `auto` (défaut) | Pastille, puis liseré quand la carte fait 360 px de large ou moins. |
+| `pill` | Toujours la pastille. |
+| `border` | Toujours le liseré. |
+
+- **Pastille** : pastille teintée avec l'icône d'état et le libellé `GRID`, `AUTO` ou `EXP`.
+- **Liseré** : la bordure gauche de la carte prend la couleur de l'état, sans libellé.
+
+Couleurs : rouge pour GRID, vert pour AUTO, orange pour EXP. Gris si `global_power` (Réseau) est indisponible.
 
 ## Éditeur visuel
 
@@ -178,4 +196,4 @@ Le badge et la carte se configurent depuis l'interface de Home-Assistant, sans �
 2. Rechercher `Solar Card` ou `Solar Badge`.
 3. Vérifier les entités proposées, puis compléter les champs.
 
-L'éditeur propose les mêmes options que le YAML. Le champ "Titre" n'apparaît que pour la carte.
+L'éditeur propose les mêmes options que le YAML. Le champ "Titre" et l'option `state_style` (Auto, Pastille ou Liseré) n'apparaissent que dans l'éditeur de la carte, pas dans celui du badge.
