@@ -381,10 +381,19 @@ if (!customElements.get("ha-solar-badge")) {
 // Register card itself
 window.customCards = window.customCards || [];
 window.customCards.push({
+  type: "ha-solar-card",
+  name: "Solar Card",
+  preview: true,
+  description: "État de consommation et mesures solaires (réseau, maison, solaire, batterie) en tuiles.",
+  documentationURL: "https://github.com/guillian77/ha-solar-badge/blob/master/README.md",
+});
+
+// Register badge in the badge picker
+window.customBadges = window.customBadges || [];
+window.customBadges.push({
   type: "ha-solar-badge",
-  name: "Content Card",
-  preview: false, // Optional - defaults to false
-  description: "A custom card made by me!", // Optional
-  documentationURL:
-    "https://developers.home-assistant.io/docs/frontend/custom-ui/custom-card", // Adds a help link in the frontend card editor
+  name: "Solar Badge",
+  preview: true,
+  description: "État de consommation et mesures solaires (réseau, maison, solaire, batterie) dans un badge.",
+  documentationURL: "https://github.com/guillian77/ha-solar-badge/blob/master/README.md",
 });
