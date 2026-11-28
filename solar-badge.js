@@ -493,7 +493,6 @@ class SolarCard extends SolarBase {
 
     return html`
       <ha-card class="state-${this.state_style} ${state.color}">
-        ${this.config.title ? html`<span class="title">${this.config.title}</span>` : ""}
         ${this.stateTemplate(state)}
         ${this.measures().map(measure => this.pillTemplate(measure))}
       </ha-card>
@@ -523,11 +522,6 @@ class SolarCard extends SolarBase {
       ha-card.orange { --state-color: var(--warning-color, #ff9800); }
       ha-card.green { --state-color: var(--success-color, #4caf50); }
       ha-card.inactive { --state-color: var(--disabled-text-color); }
-
-      .title {
-        font-size: 14px;
-        font-weight: 500;
-      }
 
       /* State and measures share the pill shape. */
       .state,
@@ -636,9 +630,8 @@ class SolarEditor extends LitElement {
       { name: "threshold", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } },
       { name: "battery_power_inversion", selector: { boolean: {} } },
     ];
-    // `title` and `state_style` only exist on the card.
+    // `state_style` only exists on the card.
     if (this._config?.type === "custom:ha-solar-card") {
-      schema.unshift({ name: "title", selector: { text: {} } });
       schema.push({ name: "state_style", selector: { select: { mode: "dropdown", options: [
         { value: "auto", label: "Auto" },
         { value: "pill", label: "Pastille" },
@@ -657,7 +650,6 @@ class SolarEditor extends LitElement {
 
   _computeLabel(schema) {
     return {
-      title: "Titre",
       global_power: "Puissance réseau (W)",
       solar_power: "Production solaire (W)",
       home_power: "Consommation maison (W)",

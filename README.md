@@ -147,7 +147,6 @@ La carte `ha-solar-card` affiche les mêmes mesures que le badge, dans un format
 
 - Une seule ligne : l'état de consommation, puis les mesures, qui se partagent la largeur.
 - État de consommation en couleur : GRID, AUTO ou EXP, affiché selon [`state_style`](#state_style).
-  - Titre affiché avant l'état, si `title` est défini.
   - Gris si `global_power` est indisponible.
 - Une pastille (icône et valeur) par mesure configurée : Réseau, Maison, Solaire, Batterie (W), Batterie (%).
   - Le nom de la mesure n'est pas affiché : il apparaît au survol de la pastille.
@@ -159,7 +158,6 @@ La carte `ha-solar-card` affiche les mêmes mesures que le badge, dans un format
 
 ```yaml
 type: custom:ha-solar-card
-title: Solaire # Optionnel
 state_style: auto # Défaut: auto - Optionnel
 global_power: sensor.global_power
 home_power: sensor.home_power # Optionnel
@@ -170,7 +168,7 @@ threshold: 60 # Défaut: 50 - Optionnel
 battery_power_inversion: false # Défaut: false - Optionnel
 ```
 
-Les clés sont celles du badge (voir [Configurations](#configurations)). Seules les clés `title` et `state_style` sont propres à la carte.
+Les clés sont celles du badge (voir [Configurations](#configurations)). Seule la clé `state_style` est propre à la carte.
 
 ### `state_style`
 
@@ -195,4 +193,4 @@ Le badge et la carte se configurent depuis l'interface de Home-Assistant, sans �
 2. Rechercher `Solar Card` ou `Solar Badge`.
 3. Vérifier les entités proposées, puis compléter les champs.
 
-L'éditeur propose les mêmes options que le YAML. Le champ "Titre" et l'option `state_style` (Auto, Pastille ou Liseré) n'apparaissent que dans l'éditeur de la carte, pas dans celui du badge.
+L'éditeur propose les mêmes options que le YAML. L'option `state_style` (Auto, Pastille ou Liseré) n'apparaît que dans l'éditeur de la carte, pas dans celui du badge.
