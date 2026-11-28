@@ -140,3 +140,42 @@ Puissance positive: charge de la batterie.
 **TRUE**
 Puissance négative: charge de la batterie.
 Puissance positive: décharge de la batterie.
+
+## Carte
+
+La carte `ha-solar-card` affiche les mêmes mesures que le badge, en plus grand.
+
+- En-tête
+  - État de consommation en couleur : GRID, AUTO ou EXP.
+  - Titre, si `title` est défini.
+  - `—` grisé si `global_power` est indisponible.
+- Une tuile par mesure configurée : Réseau, Maison, Solaire, Batterie (W), Batterie (%).
+  - Les mesures non configurées sont masquées.
+  - Les tuiles Solaire et Batterie (W) restent visibles à 0 W, mais grisées.
+  - Une entité indisponible affiche `—` dans une tuile grisée.
+  - Les couleurs de la batterie sont les mêmes que sur le badge.
+- Un clic sur une tuile ouvre le détail de l'entité (more-info).
+
+```yaml
+type: custom:ha-solar-card
+title: Solaire # Optionnel
+global_power: sensor.global_power
+home_power: sensor.home_power # Optionnel
+solar_power: sensor.solar_power
+battery_power: sensor.battery_power # Optionnel
+battery_level: sensor.battery_level # Optionnel
+threshold: 60 # Défaut: 50 - Optionnel
+battery_power_inversion: false # Défaut: false - Optionnel
+```
+
+Les clés sont celles du badge (voir [Configurations](#configurations)). Seule la clé `title` est propre à la carte.
+
+## Éditeur visuel
+
+Le badge et la carte se configurent depuis l'interface de Home-Assistant, sans écrire de YAML.
+
+1. "Modifier le tableau de bord" > "Ajouter une carte" ou "Ajouter un badge".
+2. Rechercher `Solar Card` ou `Solar Badge`.
+3. Vérifier les entités proposées, puis compléter les champs.
+
+L'éditeur propose les mêmes options que le YAML. Le champ "Titre" n'apparaît que pour la carte.
