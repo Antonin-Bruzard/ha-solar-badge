@@ -705,7 +705,7 @@ if (!customElements.get("ha-solar-editor")) {
 if (!customElements.get("ha-solar-badge")) {
   customElements.define("ha-solar-badge", SolarBadge);
   console.info(
-    `%c 🐲 guillian77/ha-solar-badge %c v2.1.0`,
+    `%c 🐲 guillian77/ha-solar-badge %c v2.1.1`,
     'color: green; font-weight: bold;background: black;',
     'background: grey; font-weight: bold; color: #fff'
   )
