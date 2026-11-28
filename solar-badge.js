@@ -25,6 +25,9 @@ class SolarBase extends LitElement {
   threshold = 50; // Optional
   battery_power_inversion = false; // Optional
 
+  // When true, ignore updates where global_power or solar_power is not numeric.
+  require_main_states = true;
+
   // Cache of the last rendered entity states, used to skip re-renders when
   // the Home Assistant state update does not touch one of our entities.
   _lastStates = null;
@@ -100,7 +103,7 @@ class SolarBase extends LitElement {
     // Bail out if a required entity is missing or not a number.
     const global_power = this._getNumber(states, this.config.global_power);
     const solar_power = this._getNumber(states, this.config.solar_power);
-    if (global_power === null || solar_power === null) { return; }
+    if (this.require_main_states && (global_power === null || solar_power === null)) { return; }
 
     // Optional properties.
     const home_power = this._getNumber(states, this.config.home_power);
@@ -368,6 +371,143 @@ class SolarBadge extends SolarBase {
   }
 }
 
+// Carte: the État in the header, then one Tuile per configured Mesure.
+class SolarCard extends SolarBase {
+  // Keep the grid (with "—") when Réseau or Solaire is unavailable.
+  require_main_states = false;
+
+  // 1 for the header, 2 per row of up to 3 Tuiles.
+  getCardSize() {
+    return 1 + Math.ceil(this.tiles().length / 3) * 2;
+  }
+
+  // One Tuile per configured Mesure, in display order.
+  tiles() {
+    const battery = this.batteryPowerState();
+    const level_color = this.battery_level === null ? "" : this.batteryLevelColor();
+
+    // Units are spaced like on the badge.
+    return [
+      { entity: this.config.global_power, name: "Réseau", icon: this.ICON_GRID, value: this.global_power, unit: " W" },
+      { entity: this.config.home_power, name: "Maison", icon: this.ICON_HOME, value: this.home_power, unit: " W" },
+      { entity: this.config.solar_power, name: "Solaire", icon: this.ICON_SOLAR, value: this.solar_power, unit: "W", grey_at_zero: true },
+      { entity: this.config.battery_power, name: "Batterie (W)", icon: battery.icon || this.ICON_BATTERY, color: battery.color, value: this.battery_power, unit: "W", grey_at_zero: true },
+      { entity: this.config.battery_level, name: "Batterie (%)", icon: this.ICON_BATTERY, color: level_color, value: this.battery_level, unit: "%" },
+    ].filter(tile => tile.entity);
+  }
+
+  headerTemplate() {
+    // No Réseau value, no État.
+    const { icon, label, color } = this.global_power === null
+      ? { icon: this.ICON_GRID, label: "—", color: "inactive" }
+      : this.computeState();
+
+    return html`
+      <div class="header">
+        ${this.config.title ? html`<span class="title">${this.config.title}</span>` : ""}
+        <div class="state ${color}">
+          <ha-icon icon="${icon}"></ha-icon>
+          <span class="state-label">${label}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // Greyed when there is no value, or at 0 for Solaire and Batterie (W).
+  tileTemplate({ entity, name, icon, color = "", value, unit, grey_at_zero }) {
+    const inactive = value === null || (grey_at_zero && value === 0);
+
+    return html`
+      <div class="tile ${inactive ? "inactive" : ""}" @click="${this._openDialog}" data-entity="${entity}">
+        <ha-icon icon="${icon}" style="color: ${color};"></ha-icon>
+        <span class="tile-name">${name}</span>
+        <span class="tile-value">${value === null ? "—" : `${value}${unit}`}</span>
+      </div>
+    `;
+  }
+
+  render() {
+    if (!this.config) { return html``; }
+
+    return html`
+      <ha-card>
+        ${this.headerTemplate()}
+        <div class="grid">
+          ${this.tiles().map(tile => this.tileTemplate(tile))}
+        </div>
+      </ha-card>
+    `;
+  }
+
+  static get styles() {
+    return css`
+      ha-card {
+        display: block;
+        height: 100%;
+        box-sizing: border-box;
+        padding: 16px;
+        color: var(--primary-text-color);
+      }
+
+      /* Header */
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .title {
+        font-size: 1.25rem;
+        font-weight: 500;
+      }
+      .state {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 1.75rem;
+        font-weight: bold;
+        line-height: 1;
+        text-transform: uppercase;
+        --mdc-icon-size: 32px;
+      }
+      .state.red { color: red; }
+      .state.orange { color: orange; }
+      .state.green { color: green; }
+      .state.inactive { color: var(--disabled-text-color); }
+
+      /* Tuiles */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+        gap: 8px;
+      }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 12px 4px;
+        border: 1px solid var(--divider-color);
+        border-radius: var(--ha-card-border-radius, 12px);
+        text-align: center;
+        cursor: pointer;
+      }
+      .tile-name {
+        font-size: 0.85rem;
+        color: var(--secondary-text-color);
+      }
+      .tile-value {
+        font-size: 1.25rem;
+        white-space: nowrap;
+      }
+      .tile.inactive,
+      .tile.inactive .tile-name { color: var(--disabled-text-color); }
+    `;
+  }
+}
+
 // Register component
 if (!customElements.get("ha-solar-badge")) {
   customElements.define("ha-solar-badge", SolarBadge);
@@ -376,6 +516,10 @@ if (!customElements.get("ha-solar-badge")) {
     'color: green; font-weight: bold;background: black;',
     'background: grey; font-weight: bold; color: #fff'
   )
+}
+
+if (!customElements.get("ha-solar-card")) {
+  customElements.define("ha-solar-card", SolarCard);
 }
 
 // Register card itself
