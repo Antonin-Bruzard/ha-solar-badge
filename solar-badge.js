@@ -282,7 +282,7 @@ class SolarBadge extends LitElement {
         border-radius: 12px;
         line-height: 1;
         align-items: center;
-        margin-right: 12px;
+        margin-right: 8px;
         background-color: rgba(255, 255, 255, 0.1);
       }
       .source-name {
@@ -302,7 +302,7 @@ class SolarBadge extends LitElement {
        */
       .power {
         cursor: pointer;
-        margin-right: 6px;
+        margin-right: 4px;
       }
 
       /**
