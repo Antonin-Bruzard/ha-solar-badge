@@ -435,9 +435,9 @@ class SolarCard extends SolarBase {
     super.setConfig(config);
   }
 
-  // One row of 32px pills (~1 unit); more than 3 measures usually wrap.
+  // State and measures always fit on one row of 32px pills.
   getCardSize() {
-    return this.config && this.measures().length > 3 ? 2 : 1;
+    return 1;
   }
 
   // One pill per configured measure, in display order.
@@ -510,12 +510,12 @@ class SolarCard extends SolarBase {
 
       ha-card {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
-        gap: 8px 12px;
+        gap: 6px;
         height: 100%;
         box-sizing: border-box;
-        padding: 12px 16px;
+        padding: 10px 12px;
         color: var(--primary-text-color);
       }
       /* State colors from the HA theme. */
@@ -545,6 +545,7 @@ class SolarCard extends SolarBase {
 
       /* State: pill tinted with the state color, text shaded for >= 4.5:1. */
       .state {
+        flex: none;
         color: color-mix(in srgb, var(--state-color) 50%, var(--primary-text-color));
         background: color-mix(in srgb, var(--state-color) 16%, transparent);
       }
@@ -563,13 +564,35 @@ class SolarCard extends SolarBase {
         ha-card.state-auto .state { display: none; }
       }
 
-      /* Measures */
+      /* Measures share the remaining width. */
       .pill {
+        flex: 1 1 0;
+        min-width: 0;
+        justify-content: center;
+        gap: 4px;
+        padding: 0 8px;
         border: 1px solid var(--divider-color);
         cursor: pointer;
       }
       .value { font-size: 15px; }
       .pill.inactive { color: var(--disabled-text-color); }
+
+      /* Narrow card: measures without outline, spread over the width. */
+      @container (max-width: 340px) {
+        ha-card {
+          justify-content: space-between;
+          gap: 4px;
+        }
+        .pill {
+          flex: 0 1 auto;
+          border: none;
+          padding: 0 2px;
+          --mdc-icon-size: 16px;
+        }
+        .value { font-size: 14px; }
+        /* Pill style: values only, the state pill takes the room. */
+        ha-card.state-pill .pill ha-icon { display: none; }
+      }
     `;
   }
 }

@@ -145,8 +145,7 @@ Puissance positive: décharge de la batterie.
 
 La carte `ha-solar-card` affiche les mêmes mesures que le badge, dans un format compact.
 
-- Une seule ligne : l'état de consommation, puis les mesures.
-  - Les pastilles passent à la ligne selon la place disponible.
+- Une seule ligne : l'état de consommation, puis les mesures, qui se partagent la largeur.
 - État de consommation en couleur : GRID, AUTO ou EXP, affiché selon [`state_style`](#state_style).
   - Titre affiché avant l'état, si `title` est défini.
   - Gris si `global_power` est indisponible.
