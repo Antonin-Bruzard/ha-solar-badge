@@ -17,8 +17,8 @@ class SolarBadge extends LitElement {
   ICON_BATTERY_UP = "mdi:battery-arrow-up-outline";
   ICON_BATTERY_DOWN = "mdi:battery-arrow-down-outline";
 
-  global_power = 0;
-  solar_power = 0;
+  global_power = null;
+  solar_power = null;
   home_power = null; // Optional
   battery_level = null; // Optional
   battery_power = null; // Optional
@@ -81,6 +81,13 @@ class SolarBadge extends LitElement {
     }
   }
 
+  // Read an entity state as a floored number, or null if missing/not numeric.
+  _getNumber(states, entityId) {
+    if (!entityId) { return null; }
+    const value = parseFloat(states[entityId]?.state);
+    return Number.isFinite(value) ? Math.floor(value) : null;
+  }
+
   /**
    * Handles state updates from Home Assistant and updates the component's properties accordingly.
    *
@@ -90,10 +97,18 @@ class SolarBadge extends LitElement {
   _handleStateUpdate = (states, unsubscribe) => {
     this._unsubscribe = unsubscribe;
 
-    // Build a fingerprint of the state values this badge actually cares about.
-    // When it matches the previous one, no relevant entity changed and we can
-    // skip the re-render entirely. This avoids a full LitElement render on every
-    // single state change reported by Home Assistant.
+    // Bail out if a required entity is missing or not a number.
+    const global_power = this._getNumber(states, this.config.global_power);
+    const solar_power = this._getNumber(states, this.config.solar_power);
+    if (global_power === null || solar_power === null) { return; }
+
+    // Optional properties.
+    const home_power = this._getNumber(states, this.config.home_power);
+    const battery_power = this._getNumber(states, this.config.battery_power);
+    const raw_battery_level = states[this.config.battery_level]?.state;
+    const battery_level = (raw_battery_level != null && raw_battery_level.trim() !== "" && Number.isFinite(Number(raw_battery_level))) ? raw_battery_level : null;
+
+    // Skip re-render when no relevant state changed.
     const fingerprint = [
       states[this.config.global_power]?.state,
       states[this.config.solar_power]?.state,
@@ -101,24 +116,17 @@ class SolarBadge extends LitElement {
       this.config.battery_level ? states[this.config.battery_level]?.state : null,
       this.config.battery_power ? states[this.config.battery_power]?.state : null,
     ].join("|");
-
     if (fingerprint === this._lastStates) { return; }
     this._lastStates = fingerprint;
 
-    // Mandatory properties
-    this.global_power = Math.floor(states[this.config.global_power].state);
-    this.solar_power = Math.floor(states[this.config.solar_power].state);
+    this.global_power = global_power;
+    this.solar_power = solar_power;
+    this.home_power = home_power;
+    this.battery_level = battery_level;
+    this.battery_power = battery_power;
 
-    // Optional properties
-    if (this.config.battery_level) { this.battery_level = states[this.config.battery_level].state; }
-    if (this.config.home_power) { this.home_power = Math.floor(states[this.config.home_power].state); }
-    if (this.config.battery_power) {
-      this.battery_power = Math.floor(states[this.config.battery_power].state);
-
-      // Invert battery power if the option is enabled.
-      // Useful for certain configurationswhere charging/discharging is reversed.
-      if (this.battery_power_inversion) { this.battery_power = -this.battery_power; }
-    }
+    // Invert battery power if the option is enabled.
+    if (this.battery_power !== null && this.battery_power_inversion) { this.battery_power = -this.battery_power; }
 
     if (this.requestUpdate) this.requestUpdate();
   }
@@ -163,6 +171,8 @@ class SolarBadge extends LitElement {
    * Always shown, even if the value is 0, as it represents the overall power balance with the grid.
    */
   globalPowerTemplate() {
+    if (this.global_power === null) return;
+
     return html`
       <span class="power" @click="${this._openDialog}" data-entity="${this.config.global_power}">
         <ha-icon icon="${this.ICON_GRID}"></ha-icon> ${this.global_power} W
@@ -186,7 +196,7 @@ class SolarBadge extends LitElement {
    * Only shown if solar power is greater than 0.
    */
   solarPowerTemplate() {
-    if (this.solar_power == 0) return;
+    if (this.solar_power === null || this.solar_power == 0) return;
 
     return html`
     <span class="power" @click="${this._openDialog}" data-entity="${this.config.solar_power}">
@@ -244,6 +254,8 @@ class SolarBadge extends LitElement {
    * Render the HTML of the card.
    */
   render() {
+    if (this.global_power === null || this.solar_power === null) { return html``; }
+
     return html`
       <ha-badge class="badges">
         <div class="wrapper">
