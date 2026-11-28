@@ -79,11 +79,19 @@ class SolarBase extends LitElement {
       || ["W", "kW"].includes(s.attributes?.unit_of_measurement)).map(([id]) => id);
     const level = sensors.filter(([, s]) => s.attributes?.device_class === "battery"
       || s.attributes?.unit_of_measurement === "%").map(([id]) => id);
-    const find = (ids, re, exclude) => ids.find((id) => re.test(id) && !(exclude && exclude.test(id)));
+    // Each sensor is picked at most once (e.g. sensor.solar_grid_export).
+    const used = new Set();
+    const find = (ids, re, exclude) => {
+      const id = ids.find((id) => !used.has(id) && re.test(id) && !(exclude && exclude.test(id)));
+      if (id) { used.add(id); }
+      return id;
+    };
 
+    // Short words (net, pv) only match as a whole `_`/`.` separated token,
+    // so "internet" or "planet" are ignored.
     const config = {
-      global_power: find(power, /grid|reseau|global|net|linky|import/, /batt/) ?? "sensor.grid_power",
-      solar_power: find(power, /solar|solaire|pv/, /batt/) ?? "sensor.solar_power",
+      global_power: find(power, /grid|reseau|global|linky|import|(?:^|[._])net(?:[._]|$)/, /batt/) ?? "sensor.grid_power",
+      solar_power: find(power, /solar|solaire|(?:^|[._])pv(?:[._]|$)/, /batt/) ?? "sensor.solar_power",
     };
     const home_power = find(power, /home|house|maison|conso|load/, /batt/);
     const battery_power = find(power, /batt/);
