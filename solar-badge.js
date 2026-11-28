@@ -422,18 +422,26 @@ class SolarBadge extends SolarBase {
   }
 }
 
-// Card: state in the header, then one tile per configured measure.
+// Card: one line with the state, then one pill per configured measure.
 class SolarCard extends SolarBase {
-  // Keep all tiles (showing "—") when grid or solar power is unavailable.
+  // Keep all pills (showing "—") when grid or solar power is unavailable.
   require_main_states = false;
 
-  // 1 for the header, 2 per row of up to 3 tiles.
-  getCardSize() {
-    return 1 + Math.ceil(this.tiles().length / 3) * 2;
+  STATE_STYLES = ["auto", "pill", "border"];
+  state_style = "auto";
+
+  setConfig(config) {
+    this.state_style = this.STATE_STYLES.includes(config.state_style) ? config.state_style : "auto";
+    super.setConfig(config);
   }
 
-  // One tile per configured measure, in display order.
-  tiles() {
+  // One row of 32px pills (~1 unit); more than 3 measures usually wrap.
+  getCardSize() {
+    return this.config && this.measures().length > 3 ? 2 : 1;
+  }
+
+  // One pill per configured measure, in display order.
+  measures() {
     const battery = this.batteryPowerState();
     const level_color = this.battery_level === null ? "" : this.batteryLevelColor();
 
@@ -444,35 +452,36 @@ class SolarCard extends SolarBase {
       { entity: this.config.solar_power, name: "Solaire", icon: this.ICON_SOLAR, value: this.solar_power, unit: "W", grey_at_zero: true },
       { entity: this.config.battery_power, name: "Batterie (W)", icon: battery.icon || this.ICON_BATTERY, color: battery.color, value: this.battery_power, unit: "W", grey_at_zero: true },
       { entity: this.config.battery_level, name: "Batterie (%)", icon: this.ICON_BATTERY, color: level_color, value: this.battery_level, unit: "%" },
-    ].filter(tile => tile.entity);
+    ].filter(measure => measure.entity);
   }
 
-  headerTemplate() {
-    // No grid power value, no state.
-    const { icon, label, color } = this.global_power === null
+  // No grid power value: grey state.
+  stateInfo() {
+    return this.global_power === null
       ? { icon: this.ICON_GRID, label: "—", color: "inactive" }
       : this.computeState();
+  }
+
+  // Tinted state pill. Not rendered with the border style.
+  stateTemplate({ icon, label }) {
+    if (this.state_style === "border") { return ""; }
 
     return html`
-      <div class="header">
-        ${this.config.title ? html`<span class="title">${this.config.title}</span>` : ""}
-        <div class="state ${color}">
-          <ha-icon icon="${icon}"></ha-icon>
-          <span class="state-label">${label}</span>
-        </div>
+      <div class="state">
+        <ha-icon icon="${icon}"></ha-icon>
+        <span class="state-label">${label}</span>
       </div>
     `;
   }
 
   // Greyed out when there is no value, or at 0 for solar and battery power.
-  tileTemplate({ entity, name, icon, color = "", value, unit, grey_at_zero }) {
+  pillTemplate({ entity, name, icon, color = "", value, unit, grey_at_zero }) {
     const inactive = value === null || (grey_at_zero && value === 0);
 
     return html`
-      <div class="tile ${inactive ? "inactive" : ""}" @click="${this._openDialog}" data-entity="${entity}">
+      <div class="pill ${inactive ? "inactive" : ""}" title="${name}" @click="${this._openDialog}" data-entity="${entity}">
         <ha-icon icon="${icon}" style="color: ${color};"></ha-icon>
-        <span class="tile-name">${name}</span>
-        <span class="tile-value">${value === null ? "—" : `${value}${unit}`}</span>
+        <span class="value">${value === null ? "—" : `${value}${unit}`}</span>
       </div>
     `;
   }
@@ -480,81 +489,87 @@ class SolarCard extends SolarBase {
   render() {
     if (!this.config) { return html``; }
 
+    const state = this.stateInfo();
+
     return html`
-      <ha-card>
-        ${this.headerTemplate()}
-        <div class="grid">
-          ${this.tiles().map(tile => this.tileTemplate(tile))}
-        </div>
+      <ha-card class="state-${this.state_style} ${state.color}">
+        ${this.config.title ? html`<span class="title">${this.config.title}</span>` : ""}
+        ${this.stateTemplate(state)}
+        ${this.measures().map(measure => this.pillTemplate(measure))}
       </ha-card>
     `;
   }
 
   static get styles() {
     return css`
-      ha-card {
+      /* Container for the auto state style. */
+      :host {
         display: block;
-        height: 100%;
-        box-sizing: border-box;
-        padding: 16px;
-        color: var(--primary-text-color);
+        container-type: inline-size;
       }
 
-      /* Header */
-      .header {
+      ha-card {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 16px;
+        gap: 8px 12px;
+        height: 100%;
+        box-sizing: border-box;
+        padding: 12px 16px;
+        color: var(--primary-text-color);
       }
+      /* State colors from the HA theme. */
+      ha-card.red { --state-color: var(--error-color, #f44336); }
+      ha-card.orange { --state-color: var(--warning-color, #ff9800); }
+      ha-card.green { --state-color: var(--success-color, #4caf50); }
+      ha-card.inactive { --state-color: var(--disabled-text-color); }
+
       .title {
-        font-size: 1.25rem;
+        font-size: 14px;
         font-weight: 500;
       }
-      .state {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 1.75rem;
-        font-weight: bold;
-        line-height: 1;
-        text-transform: uppercase;
-        --mdc-icon-size: 32px;
-      }
-      .state.red { color: red; }
-      .state.orange { color: orange; }
-      .state.green { color: green; }
-      .state.inactive { color: var(--disabled-text-color); }
 
-      /* Tiles */
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-        gap: 8px;
-      }
-      .tile {
-        display: flex;
-        flex-direction: column;
+      /* State and measures share the pill shape. */
+      .state,
+      .pill {
+        display: inline-flex;
         align-items: center;
-        gap: 4px;
-        padding: 12px 4px;
+        gap: 6px;
+        height: 32px;
+        box-sizing: border-box;
+        padding: 0 12px;
+        border-radius: 999px;
+        white-space: nowrap;
+        --mdc-icon-size: 18px;
+      }
+
+      /* State: pill tinted with the state color, text shaded for >= 4.5:1. */
+      .state {
+        color: color-mix(in srgb, var(--state-color) 50%, var(--primary-text-color));
+        background: color-mix(in srgb, var(--state-color) 16%, transparent);
+      }
+      ha-card.inactive .state { color: var(--state-color); }
+      .state-label {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+      }
+
+      /* State: left border in the state color. */
+      ha-card.state-border { border-left: 4px solid var(--state-color); }
+      @container (max-width: 360px) {
+        ha-card.state-auto { border-left: 4px solid var(--state-color); }
+        ha-card.state-auto .state { display: none; }
+      }
+
+      /* Measures */
+      .pill {
         border: 1px solid var(--divider-color);
-        border-radius: var(--ha-card-border-radius, 12px);
-        text-align: center;
         cursor: pointer;
       }
-      .tile-name {
-        font-size: 0.85rem;
-        color: var(--secondary-text-color);
-      }
-      .tile-value {
-        font-size: 1.25rem;
-        white-space: nowrap;
-      }
-      .tile.inactive,
-      .tile.inactive .tile-name { color: var(--disabled-text-color); }
+      .value { font-size: 15px; }
+      .pill.inactive { color: var(--disabled-text-color); }
     `;
   }
 }
@@ -598,11 +613,23 @@ class SolarEditor extends LitElement {
       { name: "threshold", selector: { number: { min: 0, mode: "box", unit_of_measurement: "W" } } },
       { name: "battery_power_inversion", selector: { boolean: {} } },
     ];
-    // `title` only exists on the card.
+    // `title` and `state_style` only exist on the card.
     if (this._config?.type === "custom:ha-solar-card") {
       schema.unshift({ name: "title", selector: { text: {} } });
+      schema.push({ name: "state_style", selector: { select: { mode: "dropdown", options: [
+        { value: "auto", label: "Auto" },
+        { value: "pill", label: "Pastille" },
+        { value: "border", label: "Liseré" },
+      ] } } });
     }
     return schema;
+  }
+
+  // Config with the defaults shown in the form.
+  _data() {
+    const defaults = { threshold: 50, battery_power_inversion: false };
+    if (this._config.type === "custom:ha-solar-card") { defaults.state_style = "auto"; }
+    return { ...defaults, ...this._config };
   }
 
   _computeLabel(schema) {
@@ -615,6 +642,7 @@ class SolarEditor extends LitElement {
       battery_level: "Niveau batterie (%)",
       threshold: "Seuil (W)",
       battery_power_inversion: "Inverser la puissance batterie",
+      state_style: "Style de l'état",
     }[schema.name] ?? schema.name;
   }
 
@@ -624,7 +652,7 @@ class SolarEditor extends LitElement {
     return html`
       <ha-form
         .hass=${this.hass}
-        .data=${{ threshold: 50, battery_power_inversion: false, ...this._config }}
+        .data=${this._data()}
         .schema=${this._schema()}
         .computeLabel=${this._computeLabel}
         @value-changed=${this._valueChanged}
@@ -643,6 +671,7 @@ class SolarEditor extends LitElement {
     }
     if (config.threshold === 50) { delete config.threshold; }
     if (config.battery_power_inversion === false) { delete config.battery_power_inversion; }
+    if (config.state_style === "auto") { delete config.state_style; }
 
     this._config = config;
     this.dispatchEvent(new CustomEvent("config-changed", {
@@ -661,7 +690,7 @@ if (!customElements.get("ha-solar-editor")) {
 if (!customElements.get("ha-solar-badge")) {
   customElements.define("ha-solar-badge", SolarBadge);
   console.info(
-    `%c 🐲 guillian77/ha-solar-badge %c v2.0.0`,
+    `%c 🐲 guillian77/ha-solar-badge %c v2.1.0`,
     'color: green; font-weight: bold;background: black;',
     'background: grey; font-weight: bold; color: #fff'
   )
@@ -677,7 +706,7 @@ window.customCards.push({
   type: "ha-solar-card",
   name: "Solar Card",
   preview: true,
-  description: "État de consommation et mesures solaires (réseau, maison, solaire, batterie) en tuiles.",
+  description: "État de consommation et mesures solaires (réseau, maison, solaire, batterie) en pastilles.",
   documentationURL: "https://github.com/guillian77/ha-solar-badge/blob/master/README.md",
 });
 
